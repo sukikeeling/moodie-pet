@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moodie Pet 合流版活预览 · 源码直接运行</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#2b1b14;background:radial-gradient(900px 520px at 10% -5%,rgba(185,65,46,.5),transparent 60%),radial-gradient(900px 560px at 90% 0%,rgba(44,79,142,.55),transparent 62%),radial-gradient(800px 520px at 50% 55%,rgba(31,124,109,.35),transparent 65%),radial-gradient(760px 500px at 5% 90%,rgba(108,74,121,.42),transparent 62%),radial-gradient(820px 520px at 95% 95%,rgba(201,138,46,.48),transparent 62%),linear-gradient(160deg,#f4e7d2,#f3f0e7 35%,#f6e8db 60%,#efe8e0 85%,#f3dec0)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
+.eyebrow{letter-spacing:.18em;font-size:12px;color:#7a2e3a;font-weight:800}
+h1{font-size:clamp(28px,5vw,46px);margin:8px 0;line-height:1.15}
+.gold{background:linear-gradient(90deg,#b9412e,#d59b44,#2c4f8e,#1f7c6d);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{line-height:1.75}.meta{font-size:13px;color:#5b4638}.meta code{background:rgba(255,255,255,.65);padding:2px 7px;border-radius:99px;border:1px solid rgba(213,155,68,.6)}
+.panel{margin:22px 0;padding:22px;border-radius:38px 18px 42px 20px/24px 42px 20px 38px;background:linear-gradient(145deg,rgba(255,252,245,.85),rgba(255,255,255,.5));border:1px solid rgba(213,155,68,.8);box-shadow:0 18px 50px rgba(74,45,38,.16);backdrop-filter:blur(8px)}
+iframe.pet{width:100%;height:560px;border:1px solid rgba(209,161,86,.85);border-radius:34px 16px 38px 18px;background:#fff}
+.counters{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}@media(max-width:760px){.counters{grid-template-columns:repeat(2,1fr)}iframe.pet{height:480px}}
+.counter{padding:14px;border-radius:24px 10px 26px 12px;background:rgba(255,255,255,.65);border:1px solid rgba(213,155,68,.55);text-align:center}
+.counter b{display:block;font-size:30px}.counter span{font-size:12px;color:#5b4638}
+button{border:1px solid rgba(213,155,68,.9);background:linear-gradient(135deg,#fff,rgba(244,231,210,.8));color:#4a2d26;padding:10px 18px;border-radius:99px;font-weight:800;cursor:pointer;margin:4px}
+button:active{transform:scale(.94)}button[aria-pressed="true"]{background:linear-gradient(135deg,#2c4f8e,#1f7c6d);color:#f3f0e7}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 8px;border-bottom:1px solid rgba(213,155,68,.45);text-align:left}
+.pass{color:#1f7c6d;font-weight:900}.deny{color:#b9412e;font-weight:900}
+ul{line-height:1.85}.warn{border-left:3px solid #b9412e;padding-left:14px}
+a{color:#2c4f8e;font-weight:800}.links a{display:inline-block;margin:6px 10px 6px 0;padding:10px 18px;border-radius:99px;background:rgba(255,255,255,.78);border:1px solid rgba(213,155,68,.8);text-decoration:none}
+pre{overflow:auto;background:rgba(43,27,20,.92);color:#f4e7d2;padding:16px;border-radius:22px 10px 24px 12px;line-height:1.6;font-size:13px}
+</style></head><body><main>
+<div class="eyebrow">MOODIE PET · 合流版活预览 · 不是说明页</div>
+<h1>下面跑的就是<span class="gold">合流后的真实源码</span></h1>
+<p>上方 iframe 是仓库真实 <code>pet.html</code>（表情、3D 皮肤、动作都在跑，内容资产零删减）；下方计数器加载与合流施工副本逐字一致的 <code>fps-scheduler.js</code>（SHA-256 已核），实例化真实 <code>FpsScheduler</code>，每帧调用它的 <code>tick()</code>。按 hidden，就是调用真实 <code>setHidden(true)</code>，你能直接看到渲染计数冻结、raw rAF 还在涨——这正是本次变化。</p>
+<p class="meta">master HEAD <code>4312f78ab2734ac932c717c08d9756e0e7e99a3d</code> · hidden 0 渲染 + 鉴权默认开随机 token + server 回环穿越防护 · 9 文件 62 增 36 删</p>
+<p class="links"><a href="./">表情实验室</a><a href="pet.html">单独打开 pet.html</a><a href="fps-scheduler.js">看 fps-scheduler.js 源码</a><a href="https://github.com/sukikeeling/moodie-pet" target="_blank" rel="noopener">GitHub 仓库</a></p>
+
+<div class="panel"><h2>真实 pet.html · 直接玩</h2>
+<iframe class="pet" src="pet.html?theme=ceramic" title="Moodie Pet 合流版活预览"></iframe>
+<p>iframe 是 Pages 展示版 pet.html，本次在展示副本中补加载 <code>fps-scheduler.js</code>（原先根本没加载，调度器是死的）。sensorToken 与 WS 子协议 token 是 master 合流版 pet.html 的变化，静态预览中不生效，如实区分。</p></div>
+
+<div class="panel"><h2>真实 FpsScheduler · hidden 0 渲染对比</h2>
+<div class="counters">
+<div class="counter"><b id="merged">0</b><span>合流调度 renderCount</span></div>
+<div class="counter"><b id="raw">0</b><span>raw rAF 帧数（旧无条件全速）</span></div>
+<div class="counter"><b id="tier">companion</b><span>当前档位 getTier()</span></div>
+<div class="counter"><b id="saved">0</b><span>省下的渲染帧</span></div>
+</div>
+<button id="btnVisible" aria-pressed="true">visible · setHidden(false)</button>
+<button id="btnHidden" aria-pressed="false">hidden · setHidden(true)</button>
+<button id="btnInteract">互动一下 · notifyInteraction</button>
+<button id="btnReset">计数清零</button>
+<p id="note">现在 visible：合流调度按档位渲染（陪伴 30/秒，互动升 60/秒）。按 hidden 看计数冻结。</p>
+<p>真实页面 visibility：<b id="realVis">visible</b>（切走标签页，调度器自注册的 visibilitychange 也会触发 stopped）</p>
+<pre>// 本页真实执行的代码（非演示模拟）
+const scheduler = new FpsScheduler();        // fps-scheduler.js 原样加载
+function loop(now){
+  rawFrames++;                               // 旧：无条件全速 rAF
+  if (scheduler.tick(now)) { /* 才 renderer.render() */ }
+  requestAnimationFrame(loop);
+}
+scheduler.setHidden(true);  // → desiredTier()='stopped', tick() 返回 false, 0 渲染</pre>
+<p class="warn"><b>不夸大：</b>hidden 0 渲染是调度器级实测，不是「真停帧全桌宠」；真停 rAF 在 skins-3d.js 源码路径，bundle 未重建待下次打包。待机 CPU/内存无 Windows 实机未测。</p></div>
+
+<div class="panel"><h2>服务端变化 · 浏览器里跑不了，源码与实测在此</h2>
+<p>随机 token 鉴权与 server 回环是 Node/Electron 侧代码，静态页无法真跑，如实说明。实测（test-merge 硬断言）：</p>
+<table><tr><th>请求</th><th>结果</th></tr>
+<tr><td>无 token / 空 / 错 token</td><td class="deny">401 拒绝</td></tr>
+<tr><td>带正确随机 token（32 字节，64 位十六进制字符）</td><td class="pass">200</td></tr>
+<tr><td>OPTIONS 预检合法 Origin</td><td class="pass">204</td></tr>
+<tr><td>伪装 Origin 127.0.0.1.evil.example</td><td class="deny">拒绝</td></tr>
+<tr><td>穿越 / 编码穿越 / .git</td><td class="deny">403</td></tr>
+<tr><td>正常 preview · server 只绑 127.0.0.1</td><td class="pass">200</td></tr></table>
+<p><b>test-merge ALL PASS</b>（hidden 0 渲染、stopped 10 秒 0 渲染、interactive 60/秒等）· <b>verify 24/24 PASS</b> 内容与联动无回归。检查员首审不通过三断点，返修复审有条件通过。</p></div>
+
+<div class="panel"><h2>剩余风险</h2><ul>
+<li>token 进 URL query 留浏览器历史，仅本机调试。</li>
+<li>多实例后启动者覆盖 token 文件；verify 轮换 token 文件。</li>
+<li>HUD fetch 不带 token 时 401 静默失败，主 IPC 不受影响。</li>
+<li>server 无 realpath 校验，symlink 低风险；bundle 无构建脚本。</li>
+<li>表情移植 v3、Windows 原生感知、Tauri 为后续批次。</li></ul></div>
+<footer>作者 keeling（sukikeeling），参考请标明出处。数字与 2026-12-25 合流审计报告一致。</footer>
+</main>
+<script src="fps-scheduler.js"></script>
+<script>
+const scheduler=new FpsScheduler();let raw=0,baseMerged=0,baseRaw=0;
+const mEl=document.getElementById('merged'),rEl=document.getElementById('raw'),tEl=document.getElementById('tier'),sEl=document.getElementById('saved'),note=document.getElementById('note');
+function loop(now){raw++;scheduler.tick(now);mEl.textContent=scheduler.renderCount-baseMerged;rEl.textContent=raw-baseRaw;tEl.textContent=scheduler.getTier();sEl.textContent=(raw-baseRaw)-(scheduler.renderCount-baseMerged);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+const bv=document.getElementById('btnVisible'),bh=document.getElementById('btnHidden');
+bv.onclick=()=>{scheduler.setHidden(false);bv.setAttribute('aria-pressed','true');bh.setAttribute('aria-pressed','false');note.textContent='visible：调度恢复渲染，renderCount 继续涨。'};
+bh.onclick=()=>{scheduler.setHidden(true);bh.setAttribute('aria-pressed','true');bv.setAttribute('aria-pressed','false');note.textContent='hidden：tier=stopped，tick 返回 false，合流计数冻结；raw rAF 还在涨，差值就是省下的渲染。'};
+document.getElementById('btnInteract').onclick=()=>{scheduler.notifyInteraction(performance.now());setTimeout(()=>scheduler.endInteraction(),2100);note.textContent='互动：升 interactive 60/秒，2 秒后回陪伴档。'};
+document.getElementById('btnReset').onclick=()=>{baseMerged=scheduler.renderCount;baseRaw=raw};
+const rv=document.getElementById('realVis');const sync=()=>rv.textContent=document.visibilityState;document.addEventListener('visibilitychange',sync);sync();
+</script></body></html>
