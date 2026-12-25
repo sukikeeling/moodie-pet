@@ -5,13 +5,13 @@
         - 手工微起伏温润骨瓷球体 + 双侧白瓷小萌翼（黄铜轴套呼吸扇动）
         - 头顶悬浮拉丝黄铜/流金天使光环 + 3D 凸起白瓷大眼 (EyeMesh)
         - 3D 环绕星点公转 + 3D 粒子喷射 + 雷达波纹 + 骨瓷黄铜艺术展台
-     2. submarine-cabin-bot -> 🫧 深海驾驶舱全息球 (theme: 'submarine')
-        - 球面全息投影 (FaceCanvas -> 3D Sphere UV) + 拉丝黄铜经纬笼架
-        - 双层车削黄铜全息发射底座 + 蓝晶发光透镜 + 向上投射全息聚能光锥
-        - 左右双翼全息遥测副屏（左屏实时接入系统 CPU/内存/Agent 状态遥测，右屏 360° 战术声纳雷达）
-        - 3D 深海上升气泡群 (InstancedMesh) + 生物发光浮游孢子群
+     2. submarine-cabin-bot -> 🫧 深海船舱 (theme: 'submarine')
+        - 整船移植：骨瓷船体/玻璃穹顶/舷窗/尾翼/螺旋桨/舱内座椅舵轮仪表
+        - bot 球坐回穹顶内座椅前方，脸朝相机 (FaceCanvas -> Sphere UV)
+        - 3D 深海上升气泡群 (InstancedMesh) + 生物发光孢子 (Points)
    ============================================================ */
 import * as THREE from "three";
+import { createPorcelainBrassSubmarine } from "./submarine/submarine-model.js";
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -984,7 +984,7 @@ function buildCeramicBotScene({ scene, engine }) {
 }
 
 /* ============================================================
-   4. 主题皮肤二：🫧 深海驾驶舱全息球 (submarine-cabin-bot)
+   4. 主题皮肤二：🫧 深海船舱整船 (submarine-cabin-bot)
    ============================================================ */
 function hexToRgb(hex) {
   let c = (hex || "#ff5d9e").replace("#", "");
@@ -1083,22 +1083,11 @@ class HoloFaceCanvas {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, VIEW, VIEW);
 
-    // 全息扫描经纬网格线
-    ctx.save();
-    ctx.strokeStyle = "rgba(121, 226, 208, 0.14)";
-    ctx.lineWidth = 1;
-    for (let y = 16; y < VIEW; y += 22) {
-      ctx.beginPath();
-      ctx.moveTo(8, y);
-      ctx.lineTo(VIEW - 8, y);
-      ctx.stroke();
-    }
-    ctx.restore();
 
     ctx.save();
-    ctx.translate(0, body.y);
-    ctx.rotate((body.rot * Math.PI) / 180);
-    ctx.scale(body.sx, body.sy);
+    ctx.translate(0, clamp(body.y, -14, 14));
+    ctx.rotate((clamp(body.rot, -10, 10) * Math.PI) / 180);
+    ctx.scale(clamp(body.sx, 0.9, 1.1), clamp(body.sy, 0.9, 1.1));
     const blob = new Path2D(BLOB_PATH);
 
     ctx.save();
@@ -1178,311 +1167,180 @@ class HoloFaceCanvas {
       ctx.restore();
     }
 
-    ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
-    ctx.font = "bold 12px Consolas, monospace";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(`HOLO // ${state.toUpperCase()}`, 12, 10);
   }
 }
 
-function renderSubmarineTelemetry(ctx, type, now, telemetry) {
-  const w = 512, h = 320;
-  ctx.clearRect(0, 0, w, h);
+/* —— 深海船舱场景：整船移植（submarine-cabin-bot）+ 球坐回穹顶 ——
+   原全息骨架（经纬笼架/吊杆/发射底座/双翼遥测屏）按施工图移除，
+   遥测收进舱内仪表与螺旋桨转速；气泡扩到船周，孢子用 Points 一次提交。
+   船体几何在 submarine-model 内按材质合并，整船缓存复用：
+   首次挂载构建，主题切走不销毁，切回零重建（常驻性能）。 */
+let cachedSubmarine = null;
 
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-  bgGrad.addColorStop(0, "rgba(6, 20, 36, 0.88)");
-  bgGrad.addColorStop(1, "rgba(10, 30, 52, 0.92)");
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  const isAlert = telemetry?.perceptionMode === "error";
-  const borderCol = isAlert ? "#ff3347" : "#79e2d0";
-  ctx.strokeStyle = borderCol;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
-
-  if (type === "telemetry") {
-    ctx.fillStyle = isAlert ? "rgba(255, 51, 71, 0.28)" : "rgba(121, 226, 208, 0.25)";
-    ctx.fillRect(16, 16, w - 32, 36);
-    ctx.fillStyle = borderCol;
-    ctx.font = "bold 20px Consolas, monospace";
-    ctx.fillText("SYS // AGENT & OS TELEMETRY", 24, 41);
-
-    const cpu = telemetry?.cpuPercent != null ? telemetry.cpuPercent : Math.round(18 + Math.sin(now * 0.002) * 8);
-    const mem = telemetry?.memPercent != null ? telemetry.memPercent : 62;
-    const modeLabel = (telemetry?.perceptionMode || "auto").toUpperCase();
-    const depth = (2840 + Math.sin(now * 0.001) * 3.8).toFixed(1);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 20px Consolas, monospace";
-    ctx.fillText(`CPU LOAD : ${cpu}%`, 28, 88);
-    ctx.fillText(`MEM USED : ${mem}%`, 28, 122);
-    ctx.fillText(`AGENT    : ${modeLabel}`, 28, 156);
-    ctx.fillText(`DEPTH    : ${depth} m`, 28, 190);
-
-    ctx.fillStyle = "rgba(121, 226, 208, 0.14)";
-    ctx.fillRect(24, 210, w - 48, 82);
-    const barCount = 26;
-    for (let i = 0; i < barCount; i += 1) {
-      const bh = Math.abs(Math.sin(now * 0.006 + i * 0.35)) * 46 + 8;
-      ctx.fillStyle = isAlert ? "#ff3347" : (i % 2 === 0 ? "#79e2d0" : "#ff5d9e");
-      ctx.fillRect(34 + i * 16, 280 - bh, 11, bh);
-    }
-  } else {
-    ctx.fillStyle = "rgba(121, 226, 208, 0.25)";
-    ctx.fillRect(16, 16, w - 32, 36);
-    ctx.fillStyle = borderCol;
-    ctx.font = "bold 20px Consolas, monospace";
-    ctx.fillText("NAV // 360° SONAR & MATRIX", 24, 41);
-
-    const cx = w - 125, cy = 182, r = 84;
-    ctx.strokeStyle = "rgba(121, 226, 208, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, TAU);
-    ctx.arc(cx, cy, r * 0.66, 0, TAU);
-    ctx.arc(cx, cy, r * 0.33, 0, TAU);
-    ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
-    ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
-    ctx.stroke();
-
-    const sweepAngle = (now * 0.0038) % TAU;
-    ctx.fillStyle = isAlert ? "rgba(255, 51, 71, 0.38)" : "rgba(8, 185, 169, 0.38)";
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, r, sweepAngle - 0.5, sweepAngle);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 19px Consolas, monospace";
-    ctx.fillText(`IPC PORT : 17530`, 26, 92);
-    ctx.fillText(`WS LINK  : ACTIVE`, 26, 126);
-    ctx.fillText(`SONAR    : 500m`, 26, 160);
-    ctx.fillText(`HULL     : 100%`, 26, 194);
-  }
-}
-
-function meridianPoints(radius) {
-  const pts = [];
-  for (let i = 0; i <= 48; i += 1) {
-    const a = (i / 48) * TAU;
-    pts.push(new THREE.Vector3(Math.sin(a) * radius, Math.cos(a) * radius, 0));
-  }
-  return pts;
-}
-
-function tubeFromPoints(points, radius, radialSegments = 10) {
-  const count = points.length;
-  const positions = [];
-  const normals = [];
-  const indices = [];
-  for (let i = 0; i < count; i += 1) {
-    const p = points[i];
-    const prev = points[Math.max(0, i - 1)];
-    const next = points[Math.min(count - 1, i + 1)];
-    const tangent = new THREE.Vector3().subVectors(next, prev).normalize();
-    let up = Math.abs(tangent.y) < 0.94 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const binormal = new THREE.Vector3().crossVectors(tangent, up).normalize();
-    up = new THREE.Vector3().crossVectors(binormal, tangent).normalize();
-    for (let j = 0; j < radialSegments; j += 1) {
-      const a = (j / radialSegments) * TAU;
-      const offset = new THREE.Vector3()
-        .addScaledVector(up, Math.cos(a) * radius)
-        .addScaledVector(binormal, Math.sin(a) * radius);
-      const v = new THREE.Vector3().copy(p).add(offset);
-      positions.push(v.x, v.y, v.z);
-      normals.push(offset.x / radius, offset.y / radius, offset.z / radius);
-    }
-  }
-  for (let i = 0; i < count - 1; i += 1) {
-    for (let j = 0; j < radialSegments; j += 1) {
-      const a = i * radialSegments + j;
-      const b = a + radialSegments;
-      const c = (j + 1) % radialSegments;
-      const a2 = a + (c - j);
-      const b2 = b + (c - j);
-      indices.push(a, b, a2, a2, b, b2);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  geo.setIndex(indices);
-  return geo;
-}
-
-function buildSubmarineHolosphereScene({ scene, engine }) {
+function buildSubmarineCabinScene({ scene, engine }) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const radius = 0.56;
-  const group = new THREE.Group();
-  root.add(group);
+  if (!cachedSubmarine) cachedSubmarine = createPorcelainBrassSubmarine();
+  const ship = cachedSubmarine;
+
+  const SHIP_SCALE = 0.51; // v4 构图微调: 右鳍吊舱不贴画布边缘
+  const BASE_YAW = -0.82;
+  const BASE_PITCH = 0.05;
+  const shipGroup = new THREE.Group();
+  shipGroup.scale.setScalar(SHIP_SCALE);
+  shipGroup.position.set(-0.02, -0.03, 0);
+  shipGroup.rotation.order = "YXZ";
+  shipGroup.add(ship.object);
+  root.add(shipGroup);
+
+  /* —— bot 球坐回穹顶内座椅前方（原仓位置 0,0.56,0.72 / r=0.32），脸朝相机 —— */
+  const ballRadius = 0.36;
+  const ballGroup = new THREE.Group();
+  ballGroup.position.set(0, 0.52, 0.7);
+  ballGroup.rotation.order = "YXZ";
+  shipGroup.add(ballGroup);
 
   const canvas = document.createElement("canvas");
-  const face = new HoloFaceCanvas(canvas, { scale: 3 });
+  const face = new HoloFaceCanvas(canvas, { scale: 2 });
   engine.onFx = (type, payload) => face.handleFx(type, payload);
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
 
-  const panelGeometry = new THREE.SphereGeometry(radius, 48, 32);
+  const panelGeometry = new THREE.SphereGeometry(ballRadius, 18, 12); // LOD v4
   {
     const uv = panelGeometry.attributes.uv;
     const pos = panelGeometry.attributes.position;
     for (let i = 0; i < pos.count; i += 1) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const d = Math.sqrt(x * x + y * y + z * z) || 1;
-      if (z / d < -0.15) {
-        uv.setXY(i, 0.96, 0.96);
-      } else {
-        uv.setXY(i, 0.5 + (x / d) * 0.48, 0.5 + (y / d) * 0.48);
-      }
+      if (z / d < -0.15) uv.setXY(i, 0.96, 0.96);
+      else uv.setXY(i, 0.5 + (x / d) * 0.48, 0.5 + (y / d) * 0.48);
     }
     uv.needsUpdate = true;
   }
-  const panelMaterial = new THREE.MeshBasicMaterial({ map: texture, side: THREE.FrontSide });
+  const panelMaterial = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
   const panel = new THREE.Mesh(panelGeometry, panelMaterial);
-  group.add(panel);
+  ballGroup.add(panel);
 
-  /* —— 拉丝黄铜经纬笼架 + 顶部吊杆 + 底部全息发射座 —— */
-  const brass = createBrassMaterial();
-  const rimPoints = [];
-  for (let i = 0; i <= 72; i += 1) {
-    const a = (i / 72) * TAU;
-    rimPoints.push(new THREE.Vector3(Math.cos(a) * (radius + 0.05), Math.sin(a) * (radius + 0.05), 0));
-  }
-  const rimGeometry = tubeFromPoints(rimPoints, 0.02, 10);
-  const rim = new THREE.Mesh(rimGeometry, brass);
-  rim.rotation.x = Math.PI / 2;
-  group.add(rim);
+  const cabinLight = new THREE.PointLight(0xffd9a4, 0.35, 2.4, 2);
+  cabinLight.position.set(0, 0.62, 1.05);
+  shipGroup.add(cabinLight);
 
-  const meridianGeometry = tubeFromPoints(meridianPoints(radius + 0.05), 0.014, 8);
-  const meridian1 = new THREE.Mesh(meridianGeometry, brass);
-  const meridian2 = new THREE.Mesh(meridianGeometry, brass);
-  meridian2.rotation.y = Math.PI / 2;
-  group.add(meridian1, meridian2);
-
-  // 舱顶黄铜吊杆与穹顶环
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 10), brass);
-  pole.position.set(0, radius + 0.18, 0);
-  const mount = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), brass);
-  mount.position.set(0, radius + 0.36, 0);
-  group.add(pole, mount);
-
-  // 全息发射底座 (Holo Emitter Base)
-  const pedestalGroup = new THREE.Group();
-  pedestalGroup.position.set(0, -radius - 0.22, 0);
-  const baseGeo1 = new THREE.CylinderGeometry(0.42, 0.48, 0.06, 32);
-  const baseMesh1 = new THREE.Mesh(baseGeo1, brass);
-  const baseGeo2 = new THREE.CylinderGeometry(0.30, 0.38, 0.07, 32);
-  const baseMesh2 = new THREE.Mesh(baseGeo2, brass);
-  baseMesh2.position.y = 0.065;
-  const lensMat = new THREE.MeshBasicMaterial({ color: 0x79e2d0, transparent: true, opacity: 0.92 });
-  const lensGeo = new THREE.CylinderGeometry(0.22, 0.25, 0.03, 32);
-  const lensMesh = new THREE.Mesh(lensGeo, lensMat);
-  lensMesh.position.y = 0.11;
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0x79e2d0,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const beamGeo = new THREE.ConeGeometry(radius * 1.04, radius * 1.15, 32, 1, true);
-  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-  beamMesh.position.y = 0.34;
-  pedestalGroup.add(baseMesh1, baseMesh2, lensMesh, beamMesh);
-  group.add(pedestalGroup);
-
-  /* —— 左右双翼全息遥测副屏 —— */
-  const canvasL = document.createElement("canvas");
-  canvasL.width = 512;
-  canvasL.height = 320;
-  const canvasR = document.createElement("canvas");
-  canvasR.width = 512;
-  canvasR.height = 320;
-  const texL = new THREE.CanvasTexture(canvasL);
-  texL.colorSpace = THREE.SRGBColorSpace;
-  const texR = new THREE.CanvasTexture(canvasR);
-  texR.colorSpace = THREE.SRGBColorSpace;
-
-  const screenGeo = new THREE.PlaneGeometry(0.46, 0.29);
-  const screenMatL = new THREE.MeshBasicMaterial({ map: texL, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
-  const screenMatR = new THREE.MeshBasicMaterial({ map: texR, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
-
-  const wingLeftGroup = new THREE.Group();
-  wingLeftGroup.position.set(-0.76, 0.02, 0.12);
-  wingLeftGroup.rotation.y = Math.PI / 7;
-  wingLeftGroup.add(new THREE.Mesh(screenGeo, screenMatL));
-  const armGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.32, 10);
-  const armL = new THREE.Mesh(armGeo, brass);
-  armL.position.set(0.20, -0.16, -0.06);
-  armL.rotation.z = -Math.PI / 4;
-  wingLeftGroup.add(armL);
-  group.add(wingLeftGroup);
-
-  const wingRightGroup = new THREE.Group();
-  wingRightGroup.position.set(0.76, 0.02, 0.12);
-  wingRightGroup.rotation.y = -Math.PI / 7;
-  wingRightGroup.add(new THREE.Mesh(screenGeo, screenMatR));
-  const armR = new THREE.Mesh(armGeo, brass);
-  armR.position.set(-0.20, -0.16, -0.06);
-  armR.rotation.z = Math.PI / 4;
-  wingRightGroup.add(armR);
-  group.add(wingRightGroup);
-
-  /* —— 3D 海洋上升气泡群 + 生物发光孢子群 —— */
-  const bubbleCount = 65;
-  const bubbleGeo = new THREE.SphereGeometry(1, 8, 6);
-  const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xd4eef8, transparent: true, opacity: 0.52, depthWrite: false });
-  const bubblesMesh = new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount);
-  const bData = [];
-  const dummy = new THREE.Object3D();
+  /* —— 船周气泡（两组圆形精灵 Points，70 颗不减、0 三角面） ——
+     LOD v4: 原 InstancedMesh 球 2520 面；精灵圆点在 230px 画布与球面气泡
+     不可分辨，省下的面数预算回补船体/穹顶轮廓密度。两组尺寸保留大小层次。 */
+  const bubbleCount = 70;
   const rand = mulberry32(20260816);
+  const bubbleSprite = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, "rgba(220,242,252,0.10)");
+    g.addColorStop(0.75, "rgba(212,238,248,0.16)");
+    g.addColorStop(0.92, "rgba(230,248,255,0.85)");
+    g.addColorStop(1, "rgba(230,248,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(32, 32, 30, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.beginPath(); ctx.arc(22, 20, 5, 0, TAU); ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const bubbleGroups = [0.075, 0.13].map((size) => {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(Math.ceil(bubbleCount / 2) * 3);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size, map: bubbleSprite, transparent: true, opacity: 0.55,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.renderOrder = 11;
+    points.frustumCulled = false;
+    root.add(points);
+    return { geo, mat, points, pos, next: 0 };
+  });
+  const bData = [];
   for (let i = 0; i < bubbleCount; i += 1) {
     const angle = rand() * TAU;
-    const r = 0.55 + rand() * 0.65;
+    const r = 0.45 + rand() * 0.85;
     const x = Math.cos(angle) * r;
-    const z = Math.sin(angle) * r;
-    const y = -1.1 + rand() * 2.2;
-    const scale = 0.016 + rand() * 0.028;
-    const speed = 0.22 + rand() * 0.38;
-    bData.push({ origX: x, origZ: z, y, scale, speed, phase: rand() * TAU });
-    dummy.position.set(x, y, z);
-    dummy.scale.setScalar(scale);
-    dummy.updateMatrix();
-    bubblesMesh.setMatrixAt(i, dummy.matrix);
+    const z = (rand() - 0.5) * 1.1;
+    const y = -1.05 + rand() * 2.1;
+    const speed = 0.16 + rand() * 0.3;
+    const group = bubbleGroups[i % 2];
+    const index = group.next++;
+    bData.push({ origX: x, origZ: z, y, speed, phase: rand() * TAU, group, index });
+    group.pos.set([x, y, z], index * 3);
   }
-  bubblesMesh.instanceMatrix.needsUpdate = true;
-  root.add(bubblesMesh);
+  for (const group of bubbleGroups) {
+    group.geo.setDrawRange(0, group.next);
+    group.geo.attributes.position.needsUpdate = true;
+  }
 
-  let currentTelemetry = { cpuPercent: 18, memPercent: 60, perceptionMode: "auto" };
-  let lastTelRender = 0;
+  /* —— 生物发光孢子（Points 一次提交，原仓 60 个独立 mesh 的等效） —— */
+  const sporeCount = 60;
+  const sporeGeo = new THREE.BufferGeometry();
+  const sporePos = new Float32Array(sporeCount * 3);
+  const sporeCol = new Float32Array(sporeCount * 3);
+  const sporeData = [];
+  const sporePalette = [0x79e2d0, 0x5df5e0, 0xffd84d, 0xff5d9e, 0x82b4ff, 0x08c77a];
+  for (let i = 0; i < sporeCount; i += 1) {
+    const x = (rand() - 0.5) * 2.5;
+    const y = -1 + rand() * 2;
+    const z = -0.75 + rand() * 0.9;
+    sporeData.push({ x, y, z, phase: rand() * TAU, speed: 0.03 + rand() * 0.05 });
+    sporePos.set([x, y, z], i * 3);
+    const c = new THREE.Color(sporePalette[i % sporePalette.length]);
+    sporeCol.set([c.r, c.g, c.b], i * 3);
+  }
+  sporeGeo.setAttribute("position", new THREE.BufferAttribute(sporePos, 3));
+  sporeGeo.setAttribute("color", new THREE.BufferAttribute(sporeCol, 3));
+  const sporeMat = new THREE.PointsMaterial({
+    size: 0.028, vertexColors: true, transparent: true, opacity: 0.85,
+    depthWrite: false, sizeAttenuation: true,
+  });
+  const spores = new THREE.Points(sporeGeo, sporeMat);
+  spores.renderOrder = 11;
+  root.add(spores);
+
+  let currentTelemetry = { perceptionMode: "auto" };
   let elapsed = 0;
+  let boopTime = 999;
+  let propBurst = 0;
+  const lampBase = new THREE.Color(0xffd9a4);
 
   return {
-    cameraPos: new THREE.Vector3(0, 0.02, 3.35),
-    cameraTarget: new THREE.Vector3(0, -0.04, 0),
+    cameraPos: new THREE.Vector3(0, 0.88, 3.4),
+    cameraTarget: new THREE.Vector3(0, -0.08, 0),
+    submarine: ship,
+    submarineStats: {
+      partNames: ship.partNames,
+      totalTriangles: ship.totalTriangles,
+      mergedMeshCount: ship.mergedMeshCount,
+      stats: ship.stats,
+    },
     setColor(hex) {
       if (!hex) return;
       engine.setColor(hex);
-      const c = new THREE.Color(hex);
-      lensMat.color.copy(c);
-      beamMat.color.copy(c);
+      cabinLight.color.set(hex);
     },
     boop(line) {
-      engine.boop(line || "🫧 潜航全息球收到摸头信号！");
+      engine.boop(line || "🫧 船舱收到摸头信号，舵轮都晃啦！");
       face.spawnParticle("happy", 10);
+      boopTime = 0;
     },
     burstSpecial() {
       face.handleFx("ring", "radar");
       face.spawnParticle("excited", 18);
-      engine.boop("🫧 360° 深海声纳全功率脉冲发射！");
+      propBurst = 1;
+      boopTime = 0;
+      engine.boop("🫧 螺旋桨全功率，深海全速潜航！");
     },
     setTelemetry(tel) {
       currentTelemetry = { ...currentTelemetry, ...tel };
@@ -1493,62 +1351,77 @@ function buildSubmarineHolosphereScene({ scene, engine }) {
       face.draw(snap, now, dt);
       texture.needsUpdate = true;
 
-      if (now - lastTelRender > 80) {
-        lastTelRender = now;
-        this._telParity = (this._telParity || 0) ^ 1;
-        if (this._telParity === 0) {
-          renderSubmarineTelemetry(canvasL.getContext("2d"), "telemetry", now, currentTelemetry);
-          texL.needsUpdate = true;
-        } else {
-          renderSubmarineTelemetry(canvasR.getContext("2d"), "sonar", now, currentTelemetry);
-          texR.needsUpdate = true;
-        }
+      const mode = currentTelemetry.perceptionMode;
+      let propSpeed = mode === "coding" ? 5.5
+        : mode === "error" ? 7
+        : mode === "sleep" ? 0.6
+        : 2.0;
+      propBurst = Math.max(0, propBurst - dt * 0.45);
+      propSpeed += propBurst * 9;
+      ship.update({ delta: dt, elapsed, propSpeed });
+
+      let bounceY = 0;
+      if (boopTime < 1.2) {
+        boopTime += dt * 3.5;
+        bounceY = Math.sin(boopTime * Math.PI * 3) * 0.035 * Math.exp(-boopTime * 3);
       }
+      const yaw = snap.yaw * DEG;
+      const pitch = snap.pitch * DEG;
+      shipGroup.rotation.y = BASE_YAW + yaw * 0.35 + Math.sin(elapsed * 0.4) * 0.02;
+      shipGroup.rotation.x = BASE_PITCH + pitch * 0.3;
+      shipGroup.rotation.z = Math.sin(elapsed * 0.33) * 0.012;
+      shipGroup.position.y = -0.03 + Math.sin(elapsed * 0.9) * 0.02 + bounceY;
 
-      const floatY = Math.sin(now * 0.0022) * 0.022;
-      panel.position.y = floatY;
-      wingLeftGroup.position.y = 0.02 + floatY * 0.65;
-      wingRightGroup.position.y = 0.02 + floatY * 0.65;
-      beamMat.opacity = 0.18 + 0.09 * Math.sin(now * 0.005);
+      // 球脸反向补偿船体斜置，始终朝相机；拖动转向保留大半幅度
+      ballGroup.rotation.y = -BASE_YAW + yaw * 0.65;
+      ballGroup.rotation.x = -BASE_PITCH + pitch * 0.7;
+      ballGroup.position.y = 0.52 + Math.sin(elapsed * 1.6) * 0.018
+        + clamp(snap.body.y, -12, 12) * 0.004;
+      const squash = clamp(1 + (snap.body.sy - 1) * 0.5, 0.92, 1.08);
+      ballGroup.scale.set(clamp(2 - squash, 0.94, 1.06), squash, 1);
 
-      group.rotation.y = snap.yaw * DEG;
-      group.rotation.x = snap.pitch * DEG;
+      const flicker = 1 + Math.sin(elapsed * 2.1) * Math.sin(elapsed * 3.7) * 0.08;
+      ship.materials.lampCore.color.copy(lampBase).multiplyScalar(1.35 * flicker);
+      ship.materials.lampGlass.emissiveIntensity = 1.1 * flicker;
 
       for (let i = 0; i < bubbleCount; i += 1) {
         const b = bData[i];
         b.y += b.speed * dt;
-        if (b.y > 1.15) b.y = -1.1;
-        const wx = Math.sin(elapsed * 1.4 + b.phase) * 0.04;
-        dummy.position.set(b.origX + wx, b.y, b.origZ);
-        dummy.scale.setScalar(b.scale * (1 + Math.sin(elapsed * 2 + i) * 0.14));
-        dummy.updateMatrix();
-        bubblesMesh.setMatrixAt(i, dummy.matrix);
+        if (b.y > 1.1) b.y = -1.05;
+        b.group.pos.set([
+          b.origX + Math.sin(elapsed * 1.4 + b.phase) * 0.035,
+          b.y,
+          b.origZ,
+        ], b.index * 3);
       }
-      bubblesMesh.instanceMatrix.needsUpdate = true;
+      for (const group of bubbleGroups) {
+        group.geo.attributes.position.needsUpdate = true;
+      }
+
+      for (let i = 0; i < sporeCount; i += 1) {
+        const s = sporeData[i];
+        s.y += s.speed * dt;
+        if (s.y > 1.05) s.y = -1;
+        sporePos[i * 3] = s.x + Math.sin(elapsed * 0.7 + s.phase) * 0.05;
+        sporePos[i * 3 + 1] = s.y;
+        sporePos[i * 3 + 2] = s.z;
+      }
+      sporeGeo.attributes.position.needsUpdate = true;
     },
     dispose() {
       scene.remove(root);
+      ship.object.removeFromParent(); // 整船缓存复用，不销毁几何/材质
       texture.dispose();
-      texL.dispose();
-      texR.dispose();
       panelGeometry.dispose();
       panelMaterial.dispose();
-      rimGeometry.dispose();
-      meridianGeometry.dispose();
-      brass.dispose();
-      baseGeo1.dispose();
-      baseGeo2.dispose();
-      lensGeo.dispose();
-      lensMat.dispose();
-      beamGeo.dispose();
-      beamMat.dispose();
-      screenGeo.dispose();
-      screenMatL.dispose();
-      screenMatR.dispose();
-      armGeo.dispose();
-      bubbleGeo.dispose();
-      bubbleMat.dispose();
-      bubblesMesh.dispose();
+      for (const group of bubbleGroups) {
+        group.geo.dispose();
+        group.mat.dispose();
+      }
+      bubbleSprite.dispose();
+      sporeGeo.dispose();
+      sporeMat.dispose();
+      cabinLight.dispose();
     },
   };
 }
@@ -1637,7 +1510,7 @@ class Moodie3DSkinManager {
     this.engine.setColor(color);
 
     if (mode === "submarine") {
-      this.activeSkin = buildSubmarineHolosphereScene({ scene: this.scene, engine: this.engine });
+      this.activeSkin = buildSubmarineCabinScene({ scene: this.scene, engine: this.engine });
     } else {
       this.activeSkin = buildCeramicBotScene({ scene: this.scene, engine: this.engine });
     }

@@ -849,7 +849,7 @@ function applyTheme(t) {
         window.Moodie3DSkins.setSystemState(currentSystemState);
       }
     }
-    showMood(theme === 'ceramic' ? '🏺 3D 骨瓷天使球已唤醒 ✨' : '🫧 深海驾驶舱全息球已上线 🌊');
+    showMood(theme === 'ceramic' ? '🏺 3D 骨瓷天使球已唤醒 ✨' : '🫧 深海船舱已上线，球球坐进穹顶啦 🌊');
   } else if (theme === 'grok') {
     if (window.Moodie3DSkins) window.Moodie3DSkins.unmount();
     if (skin3dEl) skin3dEl.style.display = 'none';
@@ -2635,7 +2635,7 @@ function endDrag(e) {
       } else if (theme === 'ceramic' || theme === 'submarine') {
         if (window.Moodie3DSkins) window.Moodie3DSkins.triggerClickReaction(e ? e.clientX : 114, e ? e.clientY : 114);
         spawnBurst(18);
-        showMood(theme === 'ceramic' ? '🏺 骨瓷双翼流光绽放 ✨' : '🫧 全息舱全频段声呐扫描开启 🌊');
+        showMood(theme === 'ceramic' ? '🏺 骨瓷双翼流光绽放 ✨' : '🫧 船舱全频段声呐扫描开启 🌊');
       } else if (theme === 'grok' && grokBotInstance) {
         grokBotInstance.setState('orbit');
         showMood('🪐 Grok 星轨加速！');
@@ -2650,7 +2650,7 @@ function endDrag(e) {
       showMood(
         theme === 'ceramic'
           ? pick(['🏺 温润骨瓷为您祈福 ✨', '天使皇冠闪了一下~', '摸摸小瓷球，Bug 全退散！'])
-          : pick(['🫧 深海声呐脉冲已发射 ~', '全息舱段压力正常，航向稳定！', '咕噜噜…深海潜航伴随中 🌊'])
+          : pick(['🫧 深海声呐脉冲已发射 ~', '船舱压力正常，航向稳定！', '咕噜噜…深海潜航伴随中 🌊'])
       );
     } else if (theme === 'grok') {
       // Grok 主题：单击 = 触发原版 Grok 随机互动反应（眨眼/随机状态/环视）
@@ -2775,7 +2775,7 @@ const THEME_LABELS = {
   colorful: '🌈 彩色可爱风 ✓',
   grok: '⚫ Sonnet 极简风 ✓',
   ceramic: '🏺 3D 骨瓷天使球 ✓',
-  submarine: '🫧 深海驾驶舱全息球 ✓'
+  submarine: '🫧 深海船舱 ✓'
 };
 
 // Electron 右键菜单回调

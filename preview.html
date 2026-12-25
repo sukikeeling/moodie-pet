@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodie Pet · 3D 主题活预览（深海船舱 / 骨瓷天使）</title>
+<style>
+  :root{
+    --ink:#eaf4f8; --muted:#9fc3d4; --panel:rgba(10,34,52,.72);
+    --line:rgba(159,195,212,.28); --gold:#d9a84e; --pink:#ff5d9e;
+    --teal:#39c2a5; --violet:#9a7bff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:
+      radial-gradient(110% 80% at 50% 30%, #1a4a6b 0%, #0d2f47 52%, #061c2e 100%);
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding:26px 16px 34px;
+  }
+  h1{margin:0; font-size:22px; letter-spacing:.06em; font-weight:650}
+  h1 .sub{display:block; margin-top:5px; font-size:13px; color:var(--muted); font-weight:400; letter-spacing:.02em}
+  #stage{
+    width:min(92vw,560px); aspect-ratio:1; border-radius:26px;
+    border:1px solid var(--line);
+    background:radial-gradient(90% 90% at 50% 42%, rgba(70,150,190,.20), rgba(6,28,46,.25) 70%);
+    box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; user-select:none;
+  }
+  #stage:active{cursor:grabbing}
+  #skin{width:230px;height:230px;transform:scale(2.15);pointer-events:none}
+  @media (max-width:520px){ #skin{transform:scale(1.55)} }
+  .row{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:760px}
+  button{
+    appearance:none; border:1px solid var(--line); color:var(--ink);
+    background:var(--panel); border-radius:999px; padding:8px 16px;
+    font-size:14px; cursor:pointer; transition:all .15s ease;
+  }
+  button:hover{border-color:var(--gold); transform:translateY(-1px)}
+  button.on{background:linear-gradient(120deg,#b9822e,#d9a84e); color:#1c1206; border-color:transparent; font-weight:650}
+  button.pink.on{background:linear-gradient(120deg,#ff5d9e,#ff8fb8); color:#2b0a18}
+  .label{width:100%; text-align:center; color:var(--muted); font-size:12px; letter-spacing:.18em; margin-top:4px}
+  #line{min-height:22px; font-size:15px; color:#ffe9b8; text-align:center}
+  #stats{
+    font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:var(--muted);
+    background:rgba(4,18,30,.55); border:1px solid var(--line); border-radius:14px;
+    padding:10px 16px; max-width:760px; width:100%; line-height:1.7; white-space:pre-wrap;
+  }
+  .swatches{display:flex; gap:8px}
+  .sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+  .sw.on{border-color:#fff; transform:scale(1.15)}
+  footer{color:var(--muted); font-size:12px; text-align:center; line-height:1.8}
+  footer a{color:var(--gold)}
+</style>
+</head>
+<body>
+<h1>🫧 Moodie Pet · 3D 主题活预览
+  <span class="sub">深海船舱整船移植（submarine-cabin-bot）× 骨瓷天使球 · 拖动舞台可转向，点球摸头</span>
+</h1>
+
+<div id="stage" title="拖动转向 · 点击摸头"><div id="skin"></div></div>
+<div id="line">深海船舱已上线，球球坐在穹顶座椅里啦 🌊</div>
+
+<div class="row" id="themes">
+  <button data-theme="submarine" class="on">🫧 深海船舱</button>
+  <button data-theme="ceramic">🏺 骨瓷天使</button>
+</div>
+
+<div class="label">系统状态（驱动表情 / 螺旋桨转速 / 舵轮）</div>
+<div class="row" id="states">
+  <button data-state="normal" class="on">待机</button>
+  <button data-state="coding">搬砖 coding</button>
+  <button data-state="error">报错 error</button>
+  <button data-state="sleep">睡觉 sleep</button>
+</div>
+
+<div class="label">互动</div>
+<div class="row">
+  <button id="boop" class="pink">摸摸头</button>
+  <button id="burst" class="pink">全功率爆发</button>
+  <button id="pause">暂停渲染</button>
+</div>
+
+<div class="label">球球颜色</div>
+<div class="row swatches" id="colors"></div>
+
+<div id="stats">加载中…</div>
+
+<footer>
+  活预览直接加载真实 <code>skins-3d.bundle.js</code>（与桌宠同一渲染路径，230px 画布放大展示）。<br>
+  四主题完整版（多彩 / Grok / 骨瓷 / 深海）在 <a href="pet.html">pet.html</a>；性能审计见仓库 perf 报告。
+</footer>
+
+<script src="data.js"></script>
+<script src="fps-scheduler.js"></script>
+<script src="skins-3d.bundle.js"></script>
+<script>
+"use strict";
+const M = window.Moodie3DSkins;
+const skinEl = document.getElementById("skin");
+const lineEl = document.getElementById("line");
+const statsEl = document.getElementById("stats");
+let theme = "submarine";
+let color = "#ff2d8b";
+let paused = false;
+
+function mount(t) {
+  theme = t;
+  M.mount(skinEl, theme, {
+    color,
+    onLine: (line) => { if (line) lineEl.textContent = line; },
+  });
+  if (paused) M.pause();
+  document.querySelectorAll("#themes button").forEach(b =>
+    b.classList.toggle("on", b.dataset.theme === theme));
+  lineEl.textContent = theme === "submarine"
+    ? "🫧 深海船舱已上线，球球坐在穹顶座椅里啦 🌊"
+    : "🏺 3D 骨瓷天使球已唤醒 ✨";
+  updateStats(true);
+}
+
+document.getElementById("themes").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-theme]");
+  if (b) mount(b.dataset.theme);
+});
+document.getElementById("states").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-state]");
+  if (!b) return;
+  document.querySelectorAll("#states button").forEach(x => x.classList.toggle("on", x === b));
+  M.setSystemState(b.dataset.state);
+});
+document.getElementById("boop").addEventListener("click", () => M.boop());
+document.getElementById("burst").addEventListener("click", () => M.burstSpecial());
+const pauseBtn = document.getElementById("pause");
+pauseBtn.addEventListener("click", () => {
+  paused = !paused;
+  if (paused) M.pause(); else M.resume();
+  pauseBtn.textContent = paused ? "恢复渲染" : "暂停渲染";
+  pauseBtn.classList.toggle("on", paused);
+});
+
+const palette = ["#ff2d8b", "#ff5d9e", "#39c2a5", "#4da3ff", "#9a7bff", "#ffb84d", "#f2ede2"];
+const colorsEl = document.getElementById("colors");
+for (const hex of palette) {
+  const b = document.createElement("button");
+  b.className = "sw" + (hex === color ? " on" : "");
+  b.style.background = hex;
+  b.title = hex;
+  b.addEventListener("click", () => {
+    color = hex;
+    colorsEl.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b));
+    M.setColor(hex);
+  });
+  colorsEl.appendChild(b);
+}
+
+/* 拖动转向 + 点击摸头 */
+const stage = document.getElementById("stage");
+let drag = null;
+stage.addEventListener("pointerdown", (e) => {
+  drag = { x: e.clientX, y: e.clientY, moved: 0 };
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  const r = stage.getBoundingClientRect();
+  const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+  const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+  M.setGaze(nx, ny);
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+  M.setTurn(dx * 0.35, dy * 0.25);
+});
+stage.addEventListener("pointerup", () => {
+  if (drag && drag.moved < 6) M.boop();
+  drag = null;
+  M.releaseTurn();
+});
+stage.addEventListener("pointerleave", () => { drag = null; M.releaseTurn(); });
+
+function updateStats(force) {
+  if (!M.renderer) return;
+  const info = M.renderer.info;
+  const sub = M.activeSkin && M.activeSkin.submarineStats;
+  const tier = M.fpsScheduler ? M.fpsScheduler.tier : "-";
+  statsEl.textContent =
+    `theme=${theme}  drawCalls=${info.render.calls}  triangles=${info.render.triangles}  points=${info.render.points}\n` +
+    `programs=${info.programs ? info.programs.length : "-"}  textures=${info.memory.textures}  geometries=${info.memory.geometries}  fpsTier=${tier}` +
+    (sub ? `\nship: parts=${sub.partNames.length}  shipTriangles=${sub.totalTriangles}  mergedMeshes=${sub.mergedMeshCount}` : "");
+}
+setInterval(updateStats, 500);
+
+mount("submarine");
+window.__previewReady = true;
+</script>
+</body>
+</html>

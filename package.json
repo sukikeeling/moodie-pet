@@ -15,7 +15,9 @@
     "test": "node verify.js",
     "dist": "electron-builder --win portable",
     "pack": "electron-builder --dir --win portable",
-    "icon": "node gen-icon.js"
+    "icon": "node gen-icon.js",
+    "build:skins": "node build-skins.js",
+    "check:skins": "node build-skins.js --check"
   },
   "keywords": [
     "electron",
@@ -31,7 +33,9 @@
   ],
   "devDependencies": {
     "electron": "^33.0.0",
-    "electron-builder": "^26.15.3"
+    "electron-builder": "^26.15.3",
+    "esbuild": "0.28.2",
+    "three": "0.184.0"
   },
   "build": {
     "appId": "com.sukikeeling.sonnet-bot",
@@ -56,6 +60,7 @@
       "grok-player.bundle.js",
       "skins-3d.js",
       "skins-3d.bundle.js",
+      "submarine/*.js",
       "patch-engine.js",
       "patch-empathy.js",
       "patch-sensor-auth.js",

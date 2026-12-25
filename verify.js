@@ -4,7 +4,7 @@
  * 验证维度：
  * 1. data.js + morph-engine.js (26表情 / 39状态 / 9种几何形变 / 贝塞尔弹簧)
  * 2. grok-recipes.js + grok-player.bundle.js (Sonnet/Grok 极简粒子状态机)
- * 3. skins-3d.bundle.js (🏺 3D 骨瓷天使球 + 🫧 深海驾驶舱全息球 Three.js 引擎)
+ * 3. skins-3d.bundle.js (🏺 3D 骨瓷天使球 + 🫧 深海船舱整船 Three.js 引擎)
  * 4. system-sensor.js + moodie-cli.js (HTTP REST + RFC 6455 WebSocket 实时感知联动)
  * 5. pet.html + main.js + preload.js 语法与 5 大潜在冲突清零审计
  */
@@ -36,7 +36,7 @@ async function runVerify() {
   console.log('==========================================================\n');
 
   // 1. 验证 data.js 与 morph-engine.js
-  console.log('▶ [1/5] 验证 2D 核心表情与形变引擎 (data.js + morph-engine.js)...');
+  console.log('▶ [1/6] 验证 2D 核心表情与形变引擎 (data.js + morph-engine.js)...');
   const sb = {
     performance: { now: () => 0 },
     requestAnimationFrame: () => 0,
@@ -69,7 +69,7 @@ async function runVerify() {
   assert(shapesCount >= 8, `几何形变库完备 (${shapesCount} 种形态)`);
 
   // 2. 验证 Grok 极简引擎与 3D 分身皮肤包
-  console.log('\n▶ [2/5] 验证四主题分身资产包 (Grok + Ceramic 3D + Submarine Holo)...');
+  console.log('\n▶ [2/6] 验证四主题分身资产包 (Grok + Ceramic 3D + Submarine Holo)...');
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'grok-recipes.js'), 'utf8'), sb);
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'grok-player.bundle.js'), 'utf8'), sb);
   assert(Boolean(sb.window.__GROK_RECIPES__), 'grok-recipes.js 配方数据挂载成功');
@@ -89,7 +89,7 @@ async function runVerify() {
   );
 
   // 3. 验证潜在冲突修复与 pet.html / main.js 语法
-  console.log('\n▶ [3/5] 审计潜在冲突代码清零与脚本语法...');
+  console.log('\n▶ [3/6] 审计潜在冲突代码清零与脚本语法...');
   const petHtml = fs.readFileSync(path.join(__dirname, 'pet.html'), 'utf8');
   assert(!petHtml.includes("getElementById('fx-layer')"), '冲突修复 #1：已根除错误的 #fx-layer DOM 引用');
   assert(
@@ -137,7 +137,7 @@ async function runVerify() {
   assert(mainSyntaxOk, 'main.js 与 preload.js 通过 V8 语法编译校验');
 
   // 4. 验证 SystemSensorEngine HTTP + WebSocket 实时联动
-  console.log('\n▶ [4/5] 验证本地 HTTP REST + WebSocket 系统/Agent 感知联动...');
+  console.log('\n▶ [4/6] 验证本地 HTTP REST + WebSocket 系统/Agent 感知联动...');
   const sensor = new SystemSensorEngine({ port: 17540, autoSense: false });
   const startInfo = await sensor.start();
   assert(startInfo.ok && startInfo.port >= 17540, `感知服务启动成功 (127.0.0.1:${startInfo.port})`);
@@ -245,7 +245,7 @@ async function runVerify() {
   await sensor.stop();
 
   // 5. 校验 package.json 发行配置完整性
-  console.log('\n▶ [5/5] 验证 package.json 发行配置...');
+  console.log('\n▶ [5/6] 验证 package.json 发行配置...');
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
   const requiredBuildFiles = [
     'main.js',
@@ -263,6 +263,33 @@ async function runVerify() {
     (f) => !pkg.build.files.includes(f) || !fs.existsSync(path.join(__dirname, f))
   );
   assert(missingFiles.length === 0, `package.json build.files 资产齐全 (${requiredBuildFiles.length} 项核心文件)`);
+
+  // 6. 深海船舱整船移植门禁 (submarine-cabin-bot -> submarine 主题)
+  console.log('\n▶ [6/6] 验证深海船舱整船移植资产...');
+  const subModules = ['design-contract.js', 'mesh-kit.js', 'submarine-materials.js', 'submarine-model.js'];
+  const missingSub = subModules.filter((f) => !fs.existsSync(path.join(__dirname, 'submarine', f)));
+  assert(missingSub.length === 0, `submarine/ 四模块齐全 (${subModules.join(', ')})`);
+  assert(pkg.build.files.includes('submarine/*.js'), 'package.json build.files 包含 submarine/*.js');
+  const skinsSrc = fs.readFileSync(path.join(__dirname, 'skins-3d.js'), 'utf8');
+  assert(
+    skinsSrc.includes('buildSubmarineCabinScene') && skinsSrc.includes('createPorcelainBrassSubmarine'),
+    'skins-3d.js 深海场景接入整船模型 (buildSubmarineCabinScene)'
+  );
+  assert(
+    skinsSrc.includes('bubbleGroups') && !skinsSrc.includes('OctahedronGeometry(1, 0)'),
+    '船周气泡为圆形精灵 Points (70 颗, 0 三角面)'
+  );
+  const matsSrc = fs.readFileSync(path.join(__dirname, 'submarine', 'submarine-materials.js'), 'utf8');
+  assert(
+    matsSrc.includes('side: THREE.FrontSide') && matsSrc.includes('materials.brassDark = materials.brass'),
+    '玻璃 FrontSide 单遍绘制 + brassDark 材质共享 (draw call 门禁)'
+  );
+  assert(fs.existsSync(path.join(__dirname, 'preview.html')), 'preview.html 活预览展示页存在');
+  const previewHtml = fs.readFileSync(path.join(__dirname, 'preview.html'), 'utf8');
+  assert(
+    previewHtml.includes('skins-3d.bundle.js') && previewHtml.includes('data-theme="submarine"'),
+    'preview.html 加载真实 bundle 并提供深海主题切换'
+  );
 
   console.log('\n==========================================================');
   console.log(` 自测总结: ${passed} 项通过, ${failed} 项失败`);
