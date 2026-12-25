@@ -1654,9 +1654,14 @@ class Moodie3DSkinManager {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     if (!this.fpsScheduler && typeof window !== "undefined" && window.FpsScheduler) {
       this.fpsScheduler = new window.FpsScheduler();
+      if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+        this.fpsScheduler.setHidden(document.hidden);
+        if (!document.hidden && !this.rafId && !this.paused && this.activeSkin) this._startLoop();
+      });
     }
     const tick = (now) => {
       if (this.paused || !this.activeSkin) return;
+      if (this.fpsScheduler && this.fpsScheduler.shouldStopLoop(now)) { this.rafId = null; return; } // 0Hz真停rAF
       const shouldRender = this.fpsScheduler ? this.fpsScheduler.tick(now) : true;
       if (shouldRender) {
         const dt = Math.min((now - this.lastTime) / 1000, 0.1);
@@ -1671,6 +1676,7 @@ class Moodie3DSkinManager {
 
   setState(stateName, customLine) {
     if (this.fpsScheduler) this.fpsScheduler.setState(stateName);
+    if (!this.rafId && !this.paused && this.activeSkin) this._startLoop(); // 0Hz后唤醒
     if (this.engine) this.engine.setState(stateName, customLine);
   }
 

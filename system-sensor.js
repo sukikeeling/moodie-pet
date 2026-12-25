@@ -163,7 +163,7 @@ class SystemSensorEngine extends EventEmitter {
 
     // 2.5 增强特性：Pub/Sub 事件总线与可选 Token 鉴权
     this.bus = SensorEventBus ? new SensorEventBus() : null;
-    this.auth = (AuthMiddleware && options.auth !== false && process.env.MOODIE_AUTH === '1')
+    this.auth = (AuthMiddleware && options.auth !== false && process.env.MOODIE_AUTH !== '0')
       ? new AuthMiddleware(typeof options.auth === 'object' ? options.auth : {})
       : null;
   }
@@ -564,19 +564,15 @@ class SystemSensorEngine extends EventEmitter {
   }
 
   _handleHttpRequest(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin) ? req.headers.origin : 'http://127.0.0.1');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Moodie-Token, Authorization');
 
-    if (this.auth && !this.auth.handleHttpRequest(req, res)) {
-      return;
+    if (req.method === 'OPTIONS') { // 预检不带token,合法loopback Origin先放行
+      if (this.auth && req.headers.origin && !this.auth.validateOrigin(req.headers.origin)) { res.writeHead(403); res.end(); return; }
+      res.writeHead(204); res.end(); return;
     }
-
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
+    if (this.auth && !this.auth.handleHttpRequest(req, res)) return;
 
     const parsedUrl = new URL(req.url || '/', `http://${this.host}:${this.port}`);
     const pathname = parsedUrl.pathname;
@@ -655,8 +651,10 @@ class SystemSensorEngine extends EventEmitter {
   }
 
   _handleUpgrade(req, socket) {
+    let acceptedProtocol = null;
     if (this.auth) {
       const authRes = this.auth.validateWsUpgrade(req);
+      acceptedProtocol = authRes.acceptedProtocol;
       if (!authRes.ok) {
         socket.write(`HTTP/1.1 ${authRes.code} Unauthorized\r\n\r\n`);
         socket.destroy();
@@ -679,6 +677,7 @@ class SystemSensorEngine extends EventEmitter {
       'Upgrade: websocket',
       'Connection: Upgrade',
       `Sec-WebSocket-Accept: ${acceptKey}`,
+      ...(acceptedProtocol ? [`Sec-WebSocket-Protocol: ${acceptedProtocol}`] : []),
       '',
       ''
     ];
@@ -760,6 +759,7 @@ class SystemSensorEngine extends EventEmitter {
         srv.listen(candidatePort, this.host, () => {
           this.port = candidatePort;
           this.server = srv;
+          if (this.auth) { try{this.auth.persistToken();}catch(e){console.error('[moodie] token file write failed:',e.message);} }
           // 启动定时系统遥测
           this._evaluateAutoState();
           this.pollTimer = setInterval(() => {

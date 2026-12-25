@@ -22,8 +22,9 @@ sensor.start().then((info) => {
 });
 
 http.createServer((req, res) => {
-  const url = req.url.split('?')[0];
-  const file = path.join(root, url === '/' ? '/pet.html' : url);
+  let url; try{url=decodeURIComponent(req.url.split('?')[0]);}catch(_){res.writeHead(400);res.end('400');return;}
+  const file = path.resolve(root, '.' + (url === '/' ? '/pet.html' : url));
+  if (url.includes('\0') || url.split('/').some(seg=>seg.startsWith('.')&&seg.length>1) || (file !== root && !file.startsWith(root + path.sep))) { res.writeHead(403); res.end('403'); return; } // 穿越防护
   fs.readFile(file, (e, d) => {
     if (e) {
       res.writeHead(404);
@@ -35,4 +36,4 @@ http.createServer((req, res) => {
     });
     res.end(d);
   });
-}).listen(port, () => console.log(`moodie-pet preview on http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`moodie-pet preview on http://127.0.0.1:${port}`));

@@ -517,6 +517,7 @@
 <script src="morph-engine.js"></script>
 <script src="grok-recipes.js"></script>
 <script src="grok-player.bundle.js"></script>
+<script src="fps-scheduler.js"></script>
 <script src="skins-3d.bundle.js"></script>
 <script src="patch-empathy.js"></script>
 <script>
@@ -2526,7 +2527,7 @@ if (systemHudEl) {
       try {
         fetch('http://127.0.0.1:17530/api/state', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(new URLSearchParams(location.search).get('sensorToken') ? {'X-Moodie-Token': new URLSearchParams(location.search).get('sensorToken')} : {}) },
           body: JSON.stringify({ state: next, reason: reasonMap[next], source: 'hud-click' })
         }).catch(() => {});
       } catch (_) {}
@@ -2548,7 +2549,7 @@ function connectSensorWebSocket() {
   }
   try {
     const wsPort = Number(paramPort) || 17530;
-    sensorWs = new WebSocket(`ws://127.0.0.1:${wsPort}`);
+    const _st=new URLSearchParams(location.search).get('sensorToken'); sensorWs = _st ? new WebSocket(`ws://127.0.0.1:${wsPort}`, ['token.'+_st]) : new WebSocket(`ws://127.0.0.1:${wsPort}`);
     sensorWs.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);

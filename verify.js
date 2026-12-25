@@ -154,7 +154,8 @@ async function runVerify() {
         Connection: 'Upgrade',
         Upgrade: 'websocket',
         'Sec-WebSocket-Key': key,
-        'Sec-WebSocket-Version': '13'
+        'Sec-WebSocket-Version': '13',
+        'X-Moodie-Token': sensor.auth ? sensor.auth.token : ''
       }
     });
     req.on('upgrade', (_res, socket, head) => {

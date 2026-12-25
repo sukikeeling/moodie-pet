@@ -7,6 +7,11 @@
  */
 
 const { EventEmitter } = require('events');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+function defaultTokenFile(){return process.env.MOODIE_TOKEN_FILE||path.join(os.homedir(),'.moodie-pet','token');}
 
 class SensorEventBus extends EventEmitter {
   constructor() {
@@ -27,22 +32,26 @@ class SensorEventBus extends EventEmitter {
 
 class AuthMiddleware {
   constructor(options = {}) {
-    this.token = options.token || 'moodie-secret-token-v25';
-    this.allowedOrigins = options.allowedOrigins || [
-      'http://127.0.0.1',
-      'http://localhost',
-      'vscode-webview://'
-    ];
+    this.token = options.token || process.env.MOODIE_TOKEN || crypto.randomBytes(32).toString('hex');
+    this.tokenFile = options.tokenFile || defaultTokenFile();
+    this.allowedOrigins = options.allowedOrigins || ['http://127.0.0.1','http://localhost','vscode-webview://'];
+  }
+  persistToken(){ // 仅服务成功监听后调用,避免临时实例覆盖运行中token
+    fs.mkdirSync(path.dirname(this.tokenFile),{recursive:true,mode:0o700});
+    fs.writeFileSync(this.tokenFile,this.token,{mode:0o600});
+    try{fs.chmodSync(this.tokenFile,0o600);}catch(_){}
   }
 
   validateOrigin(origin) {
-    if (!origin) return true; // 本地脚本调用无 Origin，默认放行
-    return this.allowedOrigins.some((allowed) => origin.startsWith(allowed));
+    if (!origin) return true;
+    if (origin.startsWith('vscode-webview://')) return true;
+    try{const u=new URL(origin);return (u.protocol==='http:'||u.protocol==='https:')&&(u.hostname==='127.0.0.1'||u.hostname==='localhost');}catch(_){return false;}
   }
 
   validateToken(reqToken) {
-    if (!this.token) return true;
-    return reqToken === this.token;
+    if (!reqToken || typeof reqToken !== 'string') return false; // 鉴权必带
+    const a=Buffer.from(reqToken), b=Buffer.from(this.token);
+    return a.length===b.length && crypto.timingSafeEqual(a,b);
   }
 
   handleHttpRequest(req, res, next) {
@@ -87,5 +96,6 @@ class AuthMiddleware {
 
 module.exports = {
   SensorEventBus,
-  AuthMiddleware
+  AuthMiddleware,
+  defaultTokenFile
 };

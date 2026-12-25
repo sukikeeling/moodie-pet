@@ -11,6 +11,8 @@
  */
 
 const http = require('http');
+const fs=require('fs'),os=require('os'),path=require('path');
+function readToken(){if(process.env.MOODIE_TOKEN)return process.env.MOODIE_TOKEN;try{return fs.readFileSync(process.env.MOODIE_TOKEN_FILE||path.join(os.homedir(),'.moodie-pet','token'),'utf8').trim();}catch(_){return null;}}
 
 const DEFAULT_PORT = Number(process.env.MOODIE_PORT) || 17530;
 const HOST = '127.0.0.1';
@@ -24,12 +26,7 @@ function request(method, path, body = null, port = DEFAULT_PORT) {
         port,
         path,
         method,
-        headers: payload
-          ? {
-              'Content-Type': 'application/json',
-              'Content-Length': payload.length
-            }
-          : {},
+        headers: Object.assign(payload?{'Content-Type':'application/json','Content-Length':payload.length}:{}, readToken()?{'X-Moodie-Token':readToken()}:{}),
         timeout: 3000
       },
       (res) => {

@@ -118,7 +118,7 @@
 - **状态死键与歧义修复**：清除了历史冗余的 `focused`、`dizzy` 等未定义映射，修正固定百分比文案。
 
 ### 🛡️ 5. 安全感知网关与生态级 Pub/Sub 总线 (`patch-sensor-auth.js`)
-- **防伪造鉴权机制**：内置 Origin 来源白名单，支持通过 `MOODIE_AUTH=1` 启用 `X-Moodie-Token` 强校验，防止局域网或未授权进程恶意注入桌宠状态；
+- **防伪造鉴权机制**：内置 Origin 来源白名单，鉴权默认启用随机 token（`MOODIE_AUTH=0` 关闭），token 写 `~/.moodie-pet/token`（0600）供 CLI 读取，浏览器预览用 `?sensorPort=17530&sensorToken=<token>`（仅本机调试，勿外传 URL），防止局域网或未授权进程恶意注入桌宠状态；
 - **事件总线解耦**：封装基于 `EventEmitter` 的 `SensorEventBus`，支持外部 Agent、CLI 或 IDE 插件以标准发布/订阅模式监听状态流。
 
 ---
